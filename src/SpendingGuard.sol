@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 contract SpendingGuard {
-    enum Decision { Paid, Pending, Blocked }
+    enum Decision { Paid, Pending, Blocked, Rejected }
 
     address public owner;
     address public agent;
@@ -29,6 +29,11 @@ contract SpendingGuard {
     error NotOwner();
     error NotAgent();
     error InvalidLimits();
+
+    error NotPending();
+    error Expired();
+    error ContractPaused();
+    error NotAllowed();
 
 
     event Paused(bool paused);
@@ -81,6 +86,26 @@ contract SpendingGuard {
         }
         requests[id] = Request(payee, amount, block.timestamp, Decision.Pending);
         return _decide(id, payee, amount, Decision.Pending, "needs owner approval");
+    }
+
+    function approve(bytes32 id) external onlyOwner {
+        Request storage r = requests[id];
+        if (r.status != Decision.Pending) revert NotPending();
+        if (paused) revert ContractPaused();
+        if (block.timestamp > r.createdAt + 24 hours) revert Expired();
+        if (!isPayee[r.payee] || r.amount > maxPerPayment) revert NotAllowed();
+
+        r.status = Decision.Paid;
+        spentOnDay[block.timestamp / 1 days] += r.amount;
+        _decide(id, r.payee, r.amount, Decision.Paid, "approved by owner");
+    }
+
+    function reject(bytes32 id) external onlyOwner {
+        Request storage r = requests[id];
+        if (r.status != Decision.Pending) revert NotPending();
+
+        r.status = Decision.Rejected;
+        _decide(id, r.payee, r.amount, Decision.Rejected, "rejected by owner");
     }
 
     function _decide(bytes32 id, address payee, uint256 amount, Decision decision, string memory reason)

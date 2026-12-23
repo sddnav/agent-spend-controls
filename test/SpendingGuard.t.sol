@@ -100,4 +100,44 @@ contract SpendingGuardTest is Test {
         vm.prank(agent);
         guard.requestPayment("order-1", payee, 3);
     }
+
+    bytes32 constant FIRST = bytes32(uint256(1)); //ID of first request
+
+    function statusOf(bytes32 id) internal view returns (SpendingGuard.Decision status) {
+        (,,, status) = guard.requests(id);
+    }
+
+    function test_OwnerCanApprove() public {
+        request(payee, 10);
+        guard.approve(FIRST);
+        assertEq(uint256(statusOf(FIRST)), uint256(SpendingGuard.Decision.Paid));
+        assertEq(guard.spentOnDay(block.timestamp / 1 days), 10);
+    }
+
+    function test_OwnerCanReject() public {
+        request(payee, 10);
+        guard.reject(FIRST);
+        assertEq(uint256(statusOf(FIRST)), uint256(SpendingGuard.Decision.Rejected));
+    }
+
+    function test_CannotApproveTwice() public {
+        request(payee, 10);
+        guard.approve(FIRST);
+        vm.expectRevert(SpendingGuard.NotPending.selector);
+        guard.approve(FIRST);
+    }
+
+    function test_CannotApproveAfter24Hours() public {
+        request(payee, 10);
+        vm.warp(block.timestamp + 25 hours);
+        vm.expectRevert(SpendingGuard.Expired.selector);
+        guard.approve(FIRST);
+    }
+
+    function test_StrangerCannotApprove() public {
+        request(payee, 10);
+        vm.prank(stranger);
+        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        guard.approve(FIRST);
+    }
 }
