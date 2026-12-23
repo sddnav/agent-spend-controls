@@ -52,6 +52,7 @@ contract SpendingGuard {
     event PayeeSet(address indexed payee, bool allowed);
     event LimitsSet(uint256 autoApproveLimit, uint256 dailyLimit, uint256 maxPerPayment);
     event PaymentDecided(bytes32 indexed id, address indexed payee, uint256 amount, Decision decision, string reason);
+    event AgentSet(address indexed agent);
 
     constructor(address agent_, address token_) {
         owner = msg.sender;
@@ -67,6 +68,11 @@ contract SpendingGuard {
     function setPaused(bool paused_) external onlyOwner {
         paused = paused_;
         emit Paused(paused_);
+    }
+
+    function setAgent(address agent_) external onlyOwner {
+        agent = agent_;
+        emit AgentSet(agent_);
     }
 
     function setPayee(address payee, bool allowed) external onlyOwner {

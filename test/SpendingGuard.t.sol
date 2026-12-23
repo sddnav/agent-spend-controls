@@ -184,6 +184,25 @@ contract SpendingGuardTest is Test {
         assertEq(uint256(statusOf("does-not-exist")), uint256(SpendingGuard.Decision.None));
     }
 
+    function test_OwnerCanReplaceAgent() public {
+        address newAgent = makeAddr("newAgent");
+        guard.setAgent(newAgent);
+
+        vm.expectRevert(SpendingGuard.NotAgent.selector);
+        vm.prank(agent);
+        guard.requestPayment("old", payee, 1);
+
+        vm.prank(newAgent);
+        guard.requestPayment("new", payee, 1);
+        assertEq(token.balanceOf(payee), 1);
+    }
+
+    function test_StrangerCannotReplaceAgent() public {
+        vm.prank(stranger);
+        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        guard.setAgent(stranger);
+    }
+
     // Rule 1: above auto limit, the agent can never more money alone
     function testFuzz_NoAutoPayAboveLimit(uint256 amount) public {
         amount = bound(amount, 6, 1000);
