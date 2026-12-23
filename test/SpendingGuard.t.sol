@@ -3,15 +3,19 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {SpendingGuard} from "../src/SpendingGuard.sol";
+import {TestUSD} from "../src/TestUSD.sol";
 
 contract SpendingGuardTest is Test {
     SpendingGuard guard;
+    TestUSD token;
     address agent = makeAddr("agent");
     address stranger = makeAddr("stranger");
     address payee = makeAddr("payee");
 
     function setUp() public {
-        guard = new SpendingGuard(agent);
+        token = new TestUSD();
+        guard = new SpendingGuard(agent, address(token));
+        token.mint(address(guard), 1000); //fill the guard
         guard.setLimits(5, 20, 50);
         guard.setPayee(payee, true);
     }
@@ -139,5 +143,33 @@ contract SpendingGuardTest is Test {
         vm.prank(stranger);
         vm.expectRevert(SpendingGuard.NotOwner.selector);
         guard.approve(FIRST);
+    }
+
+    function test_SmallPaymentMovesMoney() public {
+        request(payee, 5);
+        assertEq(token.balanceOf(payee), 5);
+        assertEq(token.balanceOf(address(guard)), 995);
+    }
+
+    function test_PendingMovesNothing() public {
+        request(payee, 10);
+        assertEq(token.balanceOf(payee), 0);
+    }
+
+    function test_ApprovalMovesMoney() public {
+        request(payee, 10);
+        guard.approve(FIRST);
+        assertEq(token.balanceOf(payee), 10);
+    }
+
+    function test_OwnerCanWithdraw() public {
+        guard.withdraw(1000);
+        assertEq(token.balanceOf(address(this)), 1000);
+    }
+
+    function test_StrangerCannotWithdraw() public {
+        vm.prank(stranger);
+        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        guard.withdraw(1);
     }
 }
