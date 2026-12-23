@@ -2,8 +2,10 @@
 pragma solidity ^0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
-contract SpendingGuard {
+contract SpendingGuard is Ownable2Step {
     using SafeERC20 for IERC20;
     IERC20 public immutable token;
 
@@ -15,7 +17,6 @@ contract SpendingGuard {
         Rejected
     }
 
-    address public owner;
     address public agent;
     bool public paused;
 
@@ -37,7 +38,6 @@ contract SpendingGuard {
 
     error DuplicateRequest();
 
-    error NotOwner();
     error NotAgent();
     error InvalidLimits();
 
@@ -47,6 +47,7 @@ contract SpendingGuard {
     error NotAllowed();
 
     error ZeroAmount();
+    error RenounceDisabled();
 
     event Paused(bool paused);
     event PayeeSet(address indexed payee, bool allowed);
@@ -54,15 +55,9 @@ contract SpendingGuard {
     event PaymentDecided(bytes32 indexed id, address indexed payee, uint256 amount, Decision decision, string reason);
     event AgentSet(address indexed agent);
 
-    constructor(address agent_, address token_) {
-        owner = msg.sender;
+    constructor(address agent_, address token_) Ownable(msg.sender) {
         agent = agent_;
         token = IERC20(token_);
-    }
-
-    modifier onlyOwner() {
-        if (msg.sender != owner) revert NotOwner();
-        _;
     }
 
     function setPaused(bool paused_) external onlyOwner {
@@ -130,7 +125,7 @@ contract SpendingGuard {
     }
 
     function withdraw(uint256 amount) external onlyOwner {
-        token.safeTransfer(owner, amount);
+        token.safeTransfer(owner(), amount);
     }
 
     function _decide(bytes32 id, address payee, uint256 amount, Decision decision, string memory reason)
@@ -139,5 +134,9 @@ contract SpendingGuard {
     {
         emit PaymentDecided(id, payee, amount, decision, reason);
         return decision;
+    }
+
+    function renounceOwnership() public pure override {
+        revert RenounceDisabled();
     }
 }

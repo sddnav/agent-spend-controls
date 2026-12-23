@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {SpendingGuard} from "../src/SpendingGuard.sol";
 import {TestUSD} from "../src/TestUSD.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
 contract SpendingGuardTest is Test {
     SpendingGuard guard;
@@ -41,7 +42,7 @@ contract SpendingGuardTest is Test {
 
     function test_StrangerCannotPause() public {
         vm.prank(stranger);
-        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
         guard.setPaused(true);
     }
 
@@ -142,7 +143,7 @@ contract SpendingGuardTest is Test {
     function test_StrangerCannotApprove() public {
         request(payee, 10);
         vm.prank(stranger);
-        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
         guard.approve(FIRST);
     }
 
@@ -170,7 +171,7 @@ contract SpendingGuardTest is Test {
 
     function test_StrangerCannotWithdraw() public {
         vm.prank(stranger);
-        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
         guard.withdraw(1);
     }
 
@@ -199,8 +200,23 @@ contract SpendingGuardTest is Test {
 
     function test_StrangerCannotReplaceAgent() public {
         vm.prank(stranger);
-        vm.expectRevert(SpendingGuard.NotOwner.selector);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
         guard.setAgent(stranger);
+    }
+
+    function test_NewOwnerMustAccept() public {
+        address newOwner = makeAddr("newOwner");
+        guard.transferOwnership(newOwner);
+        assertEq(guard.owner(), address(this));
+
+        vm.prank(newOwner);
+        guard.acceptOwnership();
+        assertEq(guard.owner(), newOwner);
+    }
+
+    function test_OwnershipCannotBeRenounced() public {
+        vm.expectRevert(SpendingGuard.RenounceDisabled.selector);
+        guard.renounceOwnership();
     }
 
     // Rule 1: above auto limit, the agent can never more money alone
