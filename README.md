@@ -22,6 +22,25 @@ On-chain spending controls for AI agents. A smart contract holds the funds; an a
 - Owner-approved payments may exceed the daily limit and count towards it.
 - Every decision on a valid request is emitted as an event with its reason.
 
+## Demo
+
+Requires [Foundry](https://book.getfoundry.sh/).
+
+```bash
+git clone --recurse-submodules https://github.com/sddnav/agent-spend-controls
+cd agent-spend-controls
+forge script script/Demo.s.sol
+```
+
+The script runs locally with limits of 5 USD (auto-approve), 20 USD (daily) and 50 USD (maximum):
+
+| Step | Result |
+|---|---|
+| Agent requests 3 USD | Paid |
+| Agent requests 30 USD | Pending |
+| Agent requests 60 USD | Blocked |
+| Owner approves the 30 USD request | Paid |
+
 ## Security
 
 | Risk | Control |
@@ -40,17 +59,11 @@ On-chain spending controls for AI agents. A smart contract holds the funds; an a
 - **Blocked requests are not stored**, so the same ID can be retried after the rules change.
 - **Unknown request IDs** return the status `None`.
 
-## Run
-
-Requires [Foundry](https://book.getfoundry.sh/).
+## Tests
 
 ```bash
-git clone --recurse-submodules https://github.com/sddnav/agent-spend-controls
-cd agent-spend-controls
 forge test
 ```
-
-## Tests
 
 Unit tests cover access control, limits, approval, expiry, duplicates, transfers and events. Fuzz tests check three properties:
 
@@ -65,3 +78,9 @@ Unit tests cover access control, limits, approval, expiry, duplicates, transfers
 - A single owner key controls the funds.
 - The daily limit follows the UTC calendar day, so twice the limit can be spent around midnight.
 - Expired requests keep the status `Pending` but can no longer be approved.
+
+## Future work
+
+- Testnet deployment with a verified contract.
+- Multi-signature owner.
+- Rolling 24-hour limit instead of calendar days.
