@@ -40,6 +40,8 @@ contract SpendingGuard {
     error ContractPaused();
     error NotAllowed();
 
+    error ZeroAmount();
+
 
     event Paused(bool paused);
     event PayeeSet(address indexed payee, bool allowed);
@@ -79,6 +81,7 @@ contract SpendingGuard {
 
     function requestPayment(bytes32 id, address payee, uint256 amount) external returns (Decision) {
         if (msg.sender != agent) revert NotAgent();
+        if (amount == 0) revert ZeroAmount();
         if (requests[id].createdAt !=0) revert DuplicateRequest();
         if (paused) return _decide(id, payee, amount, Decision.Blocked, "paused");
         if (!isPayee[payee]) return _decide(id, payee, amount, Decision.Blocked, "unknown payee");

@@ -172,4 +172,33 @@ contract SpendingGuardTest is Test {
         vm.expectRevert(SpendingGuard.NotOwner.selector);
         guard.withdraw(1);
     }
+
+    function test_ZeroAmountRejected() public {
+        vm.expectRevert(SpendingGuard.ZeroAmount.selector);
+        vm.prank(agent);
+        guard.requestPayment("zero", payee, 0);
+    }
+
+    // Rule 1: above auto limit, the agent can never more money alone 
+    function testFuzz_NoAutoPayAboveLimit(uint256 amount) public {
+        amount = bound(amount, 6, 1000);
+        request(payee, amount);
+        assertEq(token.balanceOf(payee), 0);
+    }
+
+    // Rule 2: 20 random requests in one day never exceed the daily limit 
+    function testFuzz_DailyLimitHolds(uint256[20] memory amounts) public {
+        for (uint256 i=0; i < amounts.length; i++) {
+            request(payee, bound(amounts[i], 1, 100));
+        }
+        assertLe(token.balanceOf(payee), 20);
+    }
+
+    // Rule 3: an unlisted address never receives anything
+    function testFuzz_UnlistedNeverPaid(address to, uint256 amount) public {
+        amount = bound(amount, 1, type(uint256).max);
+        vm.assume(to != payee && to != address(guard));
+        request(to, amount);
+        assertEq(token.balanceOf(to), 0);
+    }
 }
