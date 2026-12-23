@@ -8,6 +8,7 @@ contract SpendingGuard {
     IERC20 public immutable token;
 
     enum Decision {
+        None,
         Paid,
         Pending,
         Blocked,

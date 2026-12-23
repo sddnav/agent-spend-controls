@@ -86,10 +86,10 @@ contract SpendingGuardTest is Test {
 
     function test_InvalidLimitsRejected() public {
         vm.expectRevert(SpendingGuard.InvalidLimits.selector);
-        guard.setLimits(60, 20, 50); //auto-apprive above maximum
+        guard.setLimits(60, 20, 50); //auto-approve above maximum
     }
 
-    function test_PendingRequestIstStored() public {
+    function test_PendingRequestIsStored() public {
         request(payee, 10);
         (address to, uint256 amount,, SpendingGuard.Decision status) = guard.requests(bytes32(uint256(1)));
         assertEq(to, payee);
@@ -178,6 +178,10 @@ contract SpendingGuardTest is Test {
         vm.expectRevert(SpendingGuard.ZeroAmount.selector);
         vm.prank(agent);
         guard.requestPayment("zero", payee, 0);
+    }
+
+    function test_UnknownIdHasNoStatus() public view {
+        assertEq(uint256(statusOf("does-not-exist")), uint256(SpendingGuard.Decision.None));
     }
 
     // Rule 1: above auto limit, the agent can never more money alone
