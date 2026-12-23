@@ -1,4 +1,4 @@
-# spending-guard
+# agent-spend-controls
 
 A smart contract that limits what an AI agent can spend. The agent requests payments; the contract pays, holds or blocks them according to rules set by the owner.
 
@@ -28,8 +28,8 @@ A smart contract that limits what an AI agent can spend. The agent requests paym
 Requires [Foundry](https://book.getfoundry.sh/).
 
 ```bash
-git clone --recurse-submodules https://github.com/sddnav/spending-guard
-cd spending-guard
+git clone --recurse-submodules https://github.com/sddnav/agent-spend-controls
+cd agent-spend-controls
 forge test
 ```
 
