@@ -15,6 +15,17 @@ contract SpendingGuard {
     mapping(address => bool) public isPayee;
     mapping(uint256 => uint256) public spentOnDay; // day number => total paid
 
+    struct Request {
+        address payee;
+        uint256 amount;
+        uint256 createdAt;
+        Decision status;
+    }
+
+    mapping(bytes32 => Request) public requests;
+
+    error DuplicateRequest();
+
     error NotOwner();
     error NotAgent();
     error InvalidLimits();
@@ -23,7 +34,7 @@ contract SpendingGuard {
     event Paused(bool paused);
     event PayeeSet(address indexed payee, bool allowed);
     event LimitsSet(uint256 autoApproveLimit, uint256 dailyLimit,uint256 maxPerPayment);
-    event PaymentDecided(address indexed payee, uint256 amount, Decision decision, string reason);
+    event PaymentDecided(bytes32 indexed id, address indexed payee, uint256 amount, Decision decision, string reason);
 
 
     constructor(address agent_)  {
@@ -55,29 +66,26 @@ contract SpendingGuard {
         emit LimitsSet(autoApprove_, daily_, max_);
     }
 
-    function requestPayment(address payee, uint256 amount) external returns (Decision) {
+    function requestPayment(bytes32 id, address payee, uint256 amount) external returns (Decision) {
         if (msg.sender != agent) revert NotAgent();
-
-        if (paused) return _decide(payee, amount, Decision.Blocked, "paused");
-        if (!isPayee[payee]) return _decide(payee, amount, Decision.Blocked, "unknown payee");
-        if (amount > maxPerPayment) return _decide(payee, amount, Decision.Blocked, "above maximum");
+        if (requests[id].createdAt !=0) revert DuplicateRequest();
+        if (paused) return _decide(id, payee, amount, Decision.Blocked, "paused");
+        if (!isPayee[payee]) return _decide(id, payee, amount, Decision.Blocked, "unknown payee");
+        if (amount > maxPerPayment) return _decide(id, payee, amount, Decision.Blocked, "above maximum");
 
         uint256 today = block.timestamp / 1 days;
         if (amount <= autoApproveLimit && spentOnDay[today] + amount <= dailyLimit) {
             spentOnDay[today] += amount;
-            return _decide(payee, amount, Decision.Paid, "auto-approved");
+            requests[id] = Request(payee, amount, block.timestamp, Decision.Paid);
+            return _decide(id, payee, amount, Decision.Paid, "auto-approved");
         }
-        return _decide(payee, amount, Decision.Pending, "needs owner approval");
+        requests[id] = Request(payee, amount, block.timestamp, Decision.Pending);
+        return _decide(id, payee, amount, Decision.Pending, "needs owner approval");
     }
 
-    function _decide(address payee, uint256 amount, Decision decision, string memory reason)
-        private
-        returns (Decision)
-    {
-        emit PaymentDecided(payee, amount, decision, reason);
+    function _decide(bytes32 id, address payee, uint256 amount, Decision decision, string memory reason)
+        private returns (Decision) {
+        emit PaymentDecided(id, payee, amount, decision, reason);
         return decision;
     }
-
-
-
 }

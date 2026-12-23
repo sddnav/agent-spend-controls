@@ -17,9 +17,11 @@ contract SpendingGuardTest is Test {
     }
 
     //agent requests payment (helper)
+    uint256 nonce;
     function request(address to, uint256 amount) internal returns (SpendingGuard.Decision) {
+        nonce++;
         vm.prank(agent);
-        return guard.requestPayment(to, amount);
+        return guard.requestPayment(bytes32(nonce), to, amount);
     } 
 
     function test_DeployerIsOwner() public view {
@@ -74,11 +76,28 @@ contract SpendingGuardTest is Test {
     function test_OnlyAgentCanRequest() public {
         vm.prank(stranger);
         vm.expectRevert(SpendingGuard.NotAgent.selector);
-        guard.requestPayment(payee, 1);
+        guard.requestPayment("x", payee, 1);
     }
 
     function test_InvalidLimitsRejected() public {
         vm.expectRevert(SpendingGuard.InvalidLimits.selector);
         guard.setLimits(60, 20, 50); //auto-apprive above maximum
+    }
+
+    function test_PendingRequestIstStored() public {
+        request(payee, 10);
+        (address to, uint256 amount, , SpendingGuard.Decision status) = guard.requests(bytes32(uint256(1)));
+        assertEq(to, payee);
+        assertEq(amount, 10);
+        assertEq(uint256(status), uint256(SpendingGuard.Decision.Pending));
+    }
+
+    function test_SameIdCannotBeUsedTwice() public {
+        vm.prank(agent);
+        guard.requestPayment("order-1", payee, 3);
+
+        vm.expectRevert(SpendingGuard.DuplicateRequest.selector);
+        vm.prank(agent);
+        guard.requestPayment("order-1", payee, 3);
     }
 }
