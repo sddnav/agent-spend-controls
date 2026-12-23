@@ -7,7 +7,12 @@ contract SpendingGuard {
     using SafeERC20 for IERC20;
     IERC20 public immutable token;
 
-    enum Decision { Paid, Pending, Blocked, Rejected }
+    enum Decision {
+        Paid,
+        Pending,
+        Blocked,
+        Rejected
+    }
 
     address public owner;
     address public agent;
@@ -42,22 +47,19 @@ contract SpendingGuard {
 
     error ZeroAmount();
 
-
     event Paused(bool paused);
     event PayeeSet(address indexed payee, bool allowed);
-    event LimitsSet(uint256 autoApproveLimit, uint256 dailyLimit,uint256 maxPerPayment);
+    event LimitsSet(uint256 autoApproveLimit, uint256 dailyLimit, uint256 maxPerPayment);
     event PaymentDecided(bytes32 indexed id, address indexed payee, uint256 amount, Decision decision, string reason);
 
-
-    constructor(address agent_, address token_)  {
+    constructor(address agent_, address token_) {
         owner = msg.sender;
         agent = agent_;
         token = IERC20(token_);
     }
 
-
-    modifier onlyOwner ()  {
-        if (msg.sender != owner) revert NotOwner() ;
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
         _;
     }
 
@@ -65,7 +67,7 @@ contract SpendingGuard {
         paused = paused_;
         emit Paused(paused_);
     }
-    
+
     function setPayee(address payee, bool allowed) external onlyOwner {
         isPayee[payee] = allowed;
         emit PayeeSet(payee, allowed);
@@ -82,7 +84,7 @@ contract SpendingGuard {
     function requestPayment(bytes32 id, address payee, uint256 amount) external returns (Decision) {
         if (msg.sender != agent) revert NotAgent();
         if (amount == 0) revert ZeroAmount();
-        if (requests[id].createdAt !=0) revert DuplicateRequest();
+        if (requests[id].createdAt != 0) revert DuplicateRequest();
         if (paused) return _decide(id, payee, amount, Decision.Blocked, "paused");
         if (!isPayee[payee]) return _decide(id, payee, amount, Decision.Blocked, "unknown payee");
         if (amount > maxPerPayment) return _decide(id, payee, amount, Decision.Blocked, "above maximum");
@@ -125,7 +127,9 @@ contract SpendingGuard {
     }
 
     function _decide(bytes32 id, address payee, uint256 amount, Decision decision, string memory reason)
-        private returns (Decision) {
+        private
+        returns (Decision)
+    {
         emit PaymentDecided(id, payee, amount, decision, reason);
         return decision;
     }

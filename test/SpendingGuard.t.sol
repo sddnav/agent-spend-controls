@@ -22,11 +22,12 @@ contract SpendingGuardTest is Test {
 
     //agent requests payment (helper)
     uint256 nonce;
+
     function request(address to, uint256 amount) internal returns (SpendingGuard.Decision) {
         nonce++;
         vm.prank(agent);
         return guard.requestPayment(bytes32(nonce), to, amount);
-    } 
+    }
 
     function test_DeployerIsOwner() public view {
         assertEq(guard.owner(), address(this));
@@ -67,12 +68,12 @@ contract SpendingGuardTest is Test {
     }
 
     function test_DailyLimitTriggersApproval() public {
-        for (uint256 i=0; i < 4; i++) request(payee, 5); // 4x5=20, limit reached
+        for (uint256 i = 0; i < 4; i++) request(payee, 5); // 4x5=20, limit reached
         assertEq(uint256(request(payee, 5)), uint256(SpendingGuard.Decision.Pending));
     }
 
     function test_NewDayResetsLimit() public {
-        for (uint256 i=0; i<4; i++) request(payee, 5);
+        for (uint256 i = 0; i < 4; i++) request(payee, 5);
         vm.warp(block.timestamp + 1 days); // jump one day ahead
         assertEq(uint256(request(payee, 5)), uint256(SpendingGuard.Decision.Paid));
     }
@@ -90,7 +91,7 @@ contract SpendingGuardTest is Test {
 
     function test_PendingRequestIstStored() public {
         request(payee, 10);
-        (address to, uint256 amount, , SpendingGuard.Decision status) = guard.requests(bytes32(uint256(1)));
+        (address to, uint256 amount,, SpendingGuard.Decision status) = guard.requests(bytes32(uint256(1)));
         assertEq(to, payee);
         assertEq(amount, 10);
         assertEq(uint256(status), uint256(SpendingGuard.Decision.Pending));
@@ -179,16 +180,16 @@ contract SpendingGuardTest is Test {
         guard.requestPayment("zero", payee, 0);
     }
 
-    // Rule 1: above auto limit, the agent can never more money alone 
+    // Rule 1: above auto limit, the agent can never more money alone
     function testFuzz_NoAutoPayAboveLimit(uint256 amount) public {
         amount = bound(amount, 6, 1000);
         request(payee, amount);
         assertEq(token.balanceOf(payee), 0);
     }
 
-    // Rule 2: 20 random requests in one day never exceed the daily limit 
+    // Rule 2: 20 random requests in one day never exceed the daily limit
     function testFuzz_DailyLimitHolds(uint256[20] memory amounts) public {
-        for (uint256 i=0; i < amounts.length; i++) {
+        for (uint256 i = 0; i < amounts.length; i++) {
             request(payee, bound(amounts[i], 1, 100));
         }
         assertLe(token.balanceOf(payee), 20);
