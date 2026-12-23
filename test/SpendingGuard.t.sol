@@ -219,7 +219,43 @@ contract SpendingGuardTest is Test {
         guard.renounceOwnership();
     }
 
-    // Rule 1: above auto limit, the agent can never more money alone
+    function test_CannotApproveWhilePaused() public {
+        request(payee, 10);
+        guard.setPaused(true);
+        vm.expectRevert(SpendingGuard.ContractPaused.selector);
+        guard.approve(FIRST);
+    }
+
+    function test_CannotApproveRemovedPayee() public {
+        request(payee, 10);
+        guard.setPayee(payee, false);
+        vm.expectRevert(SpendingGuard.NotAllowed.selector);
+        guard.approve(FIRST);
+    }
+
+    function test_CannotApproveAboveLoweredMaximum() public {
+        request(payee, 10);
+        guard.setLimits(5, 20, 8);
+        vm.expectRevert(SpendingGuard.NotAllowed.selector);
+        guard.approve(FIRST);
+    }
+
+    function test_StrangerCannotReject() public {
+        request(payee, 10);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
+        guard.reject(FIRST);
+    }
+
+    function test_EmitsDecision() public {
+        vm.expectEmit(true, true, true, true, address(guard));
+        emit SpendingGuard.PaymentDecided("order-1", payee, 3, SpendingGuard.Decision.Paid, "auto-approved");
+
+        vm.prank(agent);
+        guard.requestPayment("order-1", payee, 3);
+    }
+
+    // Rule 1: above auto limit, the agent can never move money alone
     function testFuzz_NoAutoPayAboveLimit(uint256 amount) public {
         amount = bound(amount, 6, 1000);
         request(payee, amount);
